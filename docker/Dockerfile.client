@@ -1,0 +1,22 @@
+# docker/Dockerfile.client
+# On-premise client image.
+# Source (./client) and data (./data/<client-id>) are volume-mounted at runtime.
+
+FROM node:22-bookworm-slim
+
+WORKDIR /client
+
+# Copy package files first so npm install is cached in a dedicated layer.
+# The actual source is supplied at runtime via a volume mount.
+COPY client/package*.json ./
+RUN npm install
+
+# Embed the seed script so the entrypoint can run it without the host source tree.
+COPY scripts/seed-files.js /seed-files.js
+
+ENV NODE_ENV=development
+
+COPY docker/client-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+ENTRYPOINT ["/entrypoint.sh"]

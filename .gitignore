@@ -1,0 +1,12 @@
+.env
+node_modules/
+app/node_modules/
+client/node_modules/
+downloads/
+pgdata/
+*.log
+
+# Generated demo data — seeded automatically on docker-compose up
+data/client-01/*
+data/client-02/*
+data/client-03/*

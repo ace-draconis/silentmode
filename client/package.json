@@ -1,0 +1,17 @@
+{
+  "name": "silentmode-client",
+  "version": "0.1.0",
+  "description": "On-premise client — connects to the cloud server and streams files on demand",
+  "type": "module",
+  "main": "client.js",
+  "scripts": {
+    "start": "node client.js"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "ws": "^8.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

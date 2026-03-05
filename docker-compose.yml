@@ -1,0 +1,112 @@
+# docker-compose.yml
+# Spins up 1 server + 3 on-premise clients on a shared bridge network.
+# All source trees and data directories are volume-mounted for live development.
+#
+# Usage:
+#   docker compose up --build
+#   docker compose up --build client-01   # start a single client
+
+services:
+
+  # ── Server ──────────────────────────────────────────────────────────────────
+  server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: silentmode-server
+    ports:
+      - "3000:3000"
+    volumes:
+      # Application source — live hot-reload via nodemon
+      - ./app:/app
+      # Structured download output: /downloads/<clientId>/<year>/<month>/<file>
+      - ./downloads:/downloads
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DOWNLOAD_DIR: /downloads
+    networks:
+      - silentmode-net
+    restart: unless-stopped
+
+  # ── Client 01 ───────────────────────────────────────────────────────────────
+  client-01:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.client
+    container_name: silentmode-client-01
+    volumes:
+      # Client source code — edit locally, node picks up changes
+      - ./client:/client
+      # Preserve container's node_modules even when source is bind-mounted
+      - client_01_modules:/client/node_modules
+      # Client data folder — seeded on first start; new files trigger auto-push
+      - ./data/client-01:/data
+    environment:
+      CLIENT_ID: client-01
+      SERVER_URL: ws://server:3000
+      FILES_DIR: /data
+      NODE_ENV: development
+      CHUNK_DELAY_MS: 25
+    networks:
+      - silentmode-net
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # ── Client 02 ───────────────────────────────────────────────────────────────
+  client-02:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.client
+    container_name: silentmode-client-02
+    volumes:
+      - ./client:/client
+      - client_02_modules:/client/node_modules
+      - ./data/client-02:/data
+    environment:
+      CLIENT_ID: client-02
+      SERVER_URL: ws://server:3000
+      FILES_DIR: /data
+      NODE_ENV: development
+      CHUNK_DELAY_MS: 25
+    networks:
+      - silentmode-net
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # ── Client 03 ───────────────────────────────────────────────────────────────
+  client-03:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.client
+    container_name: silentmode-client-03
+    volumes:
+      - ./client:/client
+      - client_03_modules:/client/node_modules
+      - ./data/client-03:/data
+    environment:
+      CLIENT_ID: client-03
+      SERVER_URL: ws://server:3000
+      FILES_DIR: /data
+      NODE_ENV: development
+      CHUNK_DELAY_MS: 25
+    networks:
+      - silentmode-net
+    depends_on:
+      - server
+    restart: unless-stopped
+
+# ── Shared network ─────────────────────────────────────────────────────────
+networks:
+  silentmode-net:
+    driver: bridge
+
+# ── Named volumes for client node_modules ──────────────────────────────────
+# These prevent the ./client bind-mount from wiping the container's installed
+# packages, while still letting the entrypoint run npm install on first start.
+volumes:
+  client_01_modules:
+  client_02_modules:
+  client_03_modules:

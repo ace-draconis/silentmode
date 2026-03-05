@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silentmode — Transfer Dashboard</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f6fa;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 0 2rem;
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { font-size: 1rem; font-weight: 600; letter-spacing: .03em; }
+    .ws-badge { display: flex; align-items: center; gap: .5rem; font-size: .8rem; opacity: .85; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot.connected    { background: #4ade80; }
+    .dot.connecting   { background: #fbbf24; animation: pulse 1.2s infinite; }
+    .dot.disconnected { background: #f87171; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+
+    /* ── Layout ── */
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: .9rem 1.25rem;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-header h2 {
+      font-size: .9rem; font-weight: 600; color: #555;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    .badge {
+      background: #efefef; color: #666;
+      border-radius: 99px; padding: .15rem .6rem;
+      font-size: .75rem; font-weight: 600;
+    }
+
+    /* ── Client / file table ── */
+    .client-block { border-bottom: 1px solid #f0f0f0; }
+    .client-block:last-child { border-bottom: none; }
+    .client-header {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .8rem 1.25rem; background: #fafafa;
+    }
+    .online-dot { background: #4ade80; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .client-name { font-size: .9rem; font-weight: 600; }
+    .file-count  { font-size: .78rem; color: #999; }
+
+    .file-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+    .file-table th {
+      padding: .4rem 1.25rem; text-align: left;
+      color: #aaa; font-weight: 600; font-size: .72rem;
+      text-transform: uppercase; letter-spacing: .04em;
+      border-top: 1px solid #f0f0f0;
+    }
+    .file-table td {
+      padding: .5rem 1.25rem; border-top: 1px solid #fafafa;
+      vertical-align: middle;
+    }
+    .file-table tr:hover td { background: #f9f9fb; }
+    .col-name { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .col-path { color: #999; font-size: .76rem; font-family: monospace; }
+    .col-size { color: #888; white-space: nowrap; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: .3rem .75rem; border: none; border-radius: 6px;
+      cursor: pointer; font-size: .76rem; font-weight: 600;
+      transition: opacity .15s; white-space: nowrap;
+    }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-primary  { background: #4f46e5; color: #fff; }
+    .btn-danger   { background: #ef4444; color: #fff; }
+    .btn-success  { background: #16a34a; color: #fff; }
+    .btn-primary:not(:disabled):hover { opacity: .85; }
+    .btn-danger:not(:disabled):hover  { opacity: .85; }
+    .btn-success:not(:disabled):hover { opacity: .85; }
+
+    .empty   { padding: 2rem; text-align: center; color: #aaa; font-size: .9rem; }
+    .no-files { padding: .5rem 1.25rem 1rem; font-size: .82rem; color: #ccc; }
+
+    /* ── Transfer rows ── */
+    .transfer-list { padding: .25rem 0; }
+    .transfer-row  { padding: .85rem 1.25rem; border-bottom: 1px solid #fafafa; }
+    .transfer-row:last-child { border-bottom: none; }
+
+    .transfer-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: .55rem; gap: .5rem;
+    }
+    .transfer-left  { display: flex; flex-direction: column; gap: .1rem; min-width: 0; flex: 1; }
+    .transfer-name  { font-size: .88rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .transfer-path  { font-size: .74rem; color: #aaa; font-family: monospace; }
+    .transfer-right { display: flex; gap: .5rem; align-items: center; flex-shrink: 0; }
+
+    .status-pill {
+      padding: .15rem .55rem; border-radius: 99px; font-size: .7rem;
+      font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    .status-pill.in_progress { background: #ede9fe; color: #6d28d9; }
+    .status-pill.paused      { background: #fef3c7; color: #b45309; }
+    .status-pill.complete    { background: #dcfce7; color: #15803d; }
+    .status-pill.error       { background: #fee2e2; color: #b91c1c; }
+
+    .bytes-label { font-size: .78rem; color: #888; white-space: nowrap; }
+
+    /* ── Progress bar ── */
+    .progress-wrap  { display: flex; align-items: center; gap: .6rem; }
+    .progress-track { flex: 1; height: 8px; background: #f0f0f0; border-radius: 99px; overflow: hidden; }
+    .progress-fill  { height: 100%; border-radius: 99px; transition: width .4s ease; min-width: 4px; }
+    .progress-fill.complete    { background: #4ade80; transition: none; }
+    .progress-fill.paused      { background: #fbbf24; }
+    .progress-fill.in_progress {
+      background: linear-gradient(90deg, #4f46e5, #818cf8, #4f46e5);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s linear infinite;
+    }
+    @keyframes shimmer { 0%{background-position:100% 0}100%{background-position:-100% 0} }
+    .progress-pct { font-size: .76rem; color: #aaa; width: 3.6rem; text-align: right; flex-shrink: 0; }
+
+    /* ── Downloaded files table ── */
+    .dl-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+    .dl-table th {
+      padding: .4rem 1.25rem; text-align: left;
+      color: #aaa; font-weight: 600; font-size: .72rem;
+      text-transform: uppercase; letter-spacing: .04em;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .dl-table td { padding: .55rem 1.25rem; border-bottom: 1px solid #fafafa; vertical-align: middle; }
+    .dl-table tr:last-child td { border-bottom: none; }
+    .dl-table tr:hover td { background: #f9f9fb; }
+    .dl-client  { font-size: .78rem; color: #888; }
+    .dl-path    { font-size: .76rem; color: #aaa; font-family: monospace; }
+    .dl-done    { color: #16a34a; font-size: .8rem; font-weight: 600; }
+    .done-badge { display: inline-flex; align-items: center; gap: .25rem; color: #16a34a; font-size: .76rem; font-weight: 700; }
+    .dl-time    { color: #aaa; font-size: .76rem; white-space: nowrap; }
+    .dl-stat    { color: #888; font-size: .76rem; white-space: nowrap; }
+
+    footer {
+      text-align: center; padding: 2rem 0 3rem;
+      font-size: .78rem; color: #bbb;
+    }
+  </style>
+</head>
+<body x-data="dashboard()" x-init="init()">
+
+  <header>
+    <h1>⬢ Silentmode &mdash; Transfer Dashboard</h1>
+    <div class="ws-badge">
+      <span class="dot" :class="wsStatus"></span>
+      <span x-text="wsStatus === 'connected' ? 'Live' : wsStatus"></span>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ── On-premise clients ─────────────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <h2>On-Premise Clients</h2>
+        <span class="badge" x-text="clients.length"></span>
+      </div>
+
+      <template x-if="clients.length === 0">
+        <div class="empty">No clients connected</div>
+      </template>
+
+      <template x-for="c in clients" :key="c.clientId">
+        <div class="client-block">
+          <div class="client-header">
+            <span class="online-dot"></span>
+            <span class="client-name" x-text="c.clientId"></span>
+            <span class="file-count" x-text="`— ${(clientFiles[c.clientId] ?? []).length} file(s)`"></span>
+          </div>
+
+          <template x-if="(clientFiles[c.clientId] ?? []).length > 0">
+            <table class="file-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Path</th>
+                  <th>Size</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="f in (clientFiles[c.clientId] ?? [])" :key="f.fileId">
+                  <tr>
+                    <td class="col-name" :title="f.name" x-text="f.name"></td>
+                    <td class="col-path" x-text="f.relPath"></td>
+                    <td class="col-size" x-text="formatBytes(f.size)"></td>
+                    <td>
+                      <template x-if="isDownloaded(c.clientId, f.fileId)">
+                        <span class="done-badge" title="File has been downloaded to the server">&#10003; Downloaded</span>
+                      </template>
+                      <template x-if="!isDownloaded(c.clientId, f.fileId)">
+                        <button
+                          class="btn btn-primary"
+                          :disabled="wsStatus !== 'connected' || !!downloading[c.clientId + ':' + f.fileId]"
+                          @click="triggerDownload(c.clientId, f.fileId)"
+                          x-text="downloading[c.clientId + ':' + f.fileId] ? 'Requesting…' : 'Download'"
+                        ></button>
+                      </template>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+          <template x-if="(clientFiles[c.clientId] ?? []).length === 0">
+            <div class="no-files">No files announced yet</div>
+          </template>
+        </div>
+      </template>
+    </div>
+
+    <!-- ── Active transfers ───────────────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Active Transfers</h2>
+        <span class="badge" x-text="activeTransfers.length"></span>
+      </div>
+      <div class="transfer-list">
+        <template x-if="activeTransfers.length === 0">
+          <div class="empty">No active transfers</div>
+        </template>
+        <template x-for="t in activeTransfers" :key="t.transferId">
+          <div class="transfer-row">
+            <div class="transfer-meta">
+              <div class="transfer-left">
+                <span class="transfer-name" :title="t.filename" x-text="t.filename"></span>
+                <span class="transfer-path" x-text="t.clientId + '  ›  ' + t.relPath"></span>
+              </div>
+              <div class="transfer-right">
+                <span class="bytes-label" x-text="formatBytes(t.bytesReceived) + (t.fileSize ? ' / ' + formatBytes(t.fileSize) : '')"></span>
+                <span class="status-pill" :class="t.status" x-text="t.status.replace('_',' ')"></span>
+                <!-- Pause button — only rendered when in_progress -->
+                <template x-if="t.status === 'in_progress'">
+                  <button class="btn btn-danger" @click="pauseTransfer(t.transferId)" title="Pause transfer">Pause</button>
+                </template>
+                <!-- Continue button — only rendered when paused -->
+                <template x-if="t.status === 'paused'">
+                  <button
+                    class="btn btn-success"
+                    :disabled="!isClientConnected(t.clientId)"
+                    @click="resumeTransfer(t.transferId)"
+                    title="Continue transfer from where it left off"
+                  >Continue</button>
+                </template>
+              </div>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  :class="t.status"
+                  :style="'width:' + progressPct(t) + '%'"
+                ></div>
+              </div>
+              <span class="progress-pct" x-text="t.fileSize ? progressPct(t).toFixed(1) + '%' : '…'"></span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- ── Downloaded files ───────────────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Downloaded Files</h2>
+        <span class="badge" x-text="completedTransfers.length"></span>
+      </div>
+
+      <template x-if="completedTransfers.length === 0">
+        <div class="empty">No downloads completed yet</div>
+      </template>
+
+      <template x-if="completedTransfers.length > 0">
+        <table class="dl-table">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Client</th>
+              <th>Size</th>
+              <th>Chunks</th>
+              <th>Duration</th>
+              <th>Completed</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="t in completedTransfers" :key="t.transferId">
+              <tr>
+                <td>
+                  <div style="font-weight:500;" x-text="t.filename"></div>
+                  <div class="dl-path" x-text="t.relPath"></div>
+                </td>
+                <td class="dl-client" x-text="t.clientId"></td>
+                <td class="col-size" x-text="formatBytes(t.bytesReceived)"></td>
+                <td class="dl-stat" x-text="t.chunkCount ? t.chunkCount.toLocaleString() + ' chunks' : '—'"></td>
+                <td class="dl-stat" x-text="transferDuration(t)"></td>
+                <td class="dl-time" x-text="timeSince(t.completedAt ?? t.updatedAt)"></td>
+                <td>
+                  <a
+                    class="btn btn-primary"
+                    :href="'/serve-file/' + t.transferId"
+                    style="text-decoration:none;"
+                    title="Download file to your browser"
+                  >&#8595; Save</a>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </template>
+    </div>
+
+  </main>
+
+  <footer>silentmode &mdash; Node.js + Express + ws file transfer demo</footer>
+
+  <script>
+    function dashboard() {
+      let ws = null;
+
+      return {
+        wsStatus:    'connecting',
+        clients:     [],
+        clientFiles: {},
+        transfers:   {},
+        downloading: {},
+
+        get activeTransfers() {
+          return Object.values(this.transfers)
+            .filter(t => t.status === 'in_progress' || t.status === 'paused')
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        },
+
+        get completedTransfers() {
+          return Object.values(this.transfers)
+            .filter(t => t.status === 'complete')
+            .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+        },
+
+        init() {
+          this._connect();
+          // Refresh "X ago" timestamps & progress totals every 5s
+          setInterval(() => { this.transfers = { ...this.transfers }; }, 5_000);
+        },
+
+        _connect() {
+          const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          ws = new WebSocket(`${proto}//${location.host}`);
+
+          ws.onopen = () => {
+            this.wsStatus = 'connected';
+            ws.send(JSON.stringify({ type: 'dashboard' }));
+          };
+
+          ws.onmessage = ({ data }) => {
+            try { this._handle(JSON.parse(data)); } catch {}
+          };
+
+          ws.onclose = () => {
+            this.wsStatus = 'disconnected';
+            setTimeout(() => this._connect(), 3000);
+          };
+
+          ws.onerror = () => { this.wsStatus = 'disconnected'; };
+        },
+
+        _handle(msg) {
+          switch (msg.type) {
+            case 'init':
+              this.clients     = msg.clients;
+              this.clientFiles = msg.clientFiles ?? {};
+              this.downloading = {};
+              this.transfers   = {};
+              for (const t of msg.transfers) this.transfers[t.transferId] = t;
+              break;
+
+            case 'client_list':
+              this.clients = msg.clients;
+              // Drop file lists for clients that have gone offline
+              {
+                const activeIds = new Set(msg.clients.map(c => c.clientId));
+                for (const id of Object.keys(this.clientFiles)) {
+                  if (!activeIds.has(id)) {
+                    const cf = { ...this.clientFiles };
+                    delete cf[id];
+                    this.clientFiles = cf;
+                  }
+                }
+              }
+              break;
+
+            case 'client_files':
+              this.clientFiles = { ...this.clientFiles, [msg.clientId]: msg.files };
+              break;
+
+            case 'transfer_progress': {
+              this.transfers = { ...this.transfers, [msg.transfer.transferId]: msg.transfer };
+              // Clear the "Requesting…" spinner
+              const key = `${msg.transfer.clientId}:${msg.transfer.fileId}`;
+              if (this.downloading[key]) {
+                const d = { ...this.downloading };
+                delete d[key];
+                this.downloading = d;
+              }
+              break;
+            }
+          }
+        },
+
+        // ── Actions ────────────────────────────────────────────────────────
+
+        async triggerDownload(clientId, fileId) {
+          const key = `${clientId}:${fileId}`;
+          this.downloading = { ...this.downloading, [key]: true };
+          try {
+            const res = await fetch('/download', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ clientId, fileId }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({ error: 'Request failed' }));
+              alert(`Error: ${err.error}`);
+              const d = { ...this.downloading }; delete d[key]; this.downloading = d;
+            }
+          } catch (e) {
+            alert(`Network error: ${e.message}`);
+            const d = { ...this.downloading }; delete d[key]; this.downloading = d;
+          }
+        },
+
+        async pauseTransfer(transferId) {
+          try {
+            const res = await fetch(`/pause/${transferId}`, { method: 'POST' });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({ error: 'Failed' }));
+              alert(`Pause error: ${err.error}`);
+            }
+          } catch (e) { alert(`Network error: ${e.message}`); }
+        },
+
+        async resumeTransfer(transferId) {
+          try {
+            const res = await fetch(`/resume/${transferId}`, { method: 'POST' });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({ error: 'Failed' }));
+              alert(`Resume error: ${err.error}`);
+            }
+          } catch (e) { alert(`Network error: ${e.message}`); }
+        },
+
+        // ── Helpers ────────────────────────────────────────────────────────
+
+        isClientConnected(clientId) {
+          return this.clients.some(c => c.clientId === clientId);
+        },
+
+        isDownloaded(clientId, fileId) {
+          return Object.values(this.transfers).some(
+            t => t.clientId === clientId && t.fileId === fileId && t.status === 'complete'
+          );
+        },
+
+        progressPct(t) {
+          if (t.status === 'complete') return 100;
+          // Unknown size — run the bar at 100% so the shimmer stays visible
+          if (!t.fileSize || t.fileSize === 0) return 100;
+          return Math.min(99, (t.bytesReceived / t.fileSize) * 100);
+        },
+
+        formatBytes(bytes) {
+          if (!bytes) return '0 B';
+          if (bytes < 1024)        return `${bytes} B`;
+          if (bytes < 1_048_576)   return `${(bytes / 1024).toFixed(1)} KB`;
+          if (bytes < 1_073_741_824) return `${(bytes / 1_048_576).toFixed(2)} MB`;
+          return `${(bytes / 1_073_741_824).toFixed(2)} GB`;
+        },
+
+        timeSince(dateStr) {
+          const s = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+          if (s < 60)   return `${s}s ago`;
+          if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+          return `${Math.floor(s / 3600)}h ago`;
+        },
+
+        transferDuration(t) {
+          if (!t.completedAt || !t.createdAt) return '—';
+          const ms = new Date(t.completedAt) - new Date(t.createdAt);
+          if (ms < 1000) return `${ms}ms`;
+          if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+          return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
+        },
+      };
+    }
+  </script>
+</body>
+</html>
