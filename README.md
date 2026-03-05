@@ -1,17 +1,5 @@
 # Silentmode — File Transfer Demo
 
-> **This is one of four solutions built for the same problem.** Each explores a different
-> technology stack so they can be compared side by side:
->
-> | Repo | Stack | Notes |
-> |---|---|---|
-> | `silentmode` ← **(this one)** | Node.js + Express + ws | Docker Compose, live dashboard, pause/resume demo |
-> | `silentmode-pure` | Node.js, zero dependencies | Everything built from scratch using only Node built-ins |
-> | `silentmode-php` | PHP, vanilla | Server-side PHP without a framework |
-> | `silentmode-php-laravel` | PHP + Laravel + Vite | Full framework, closest to a production-ready structure |
-
----
-
 ## The problem
 
 Imagine you have software running at multiple restaurant locations. Each location has its own
@@ -175,6 +163,8 @@ The dashboard lets you:
 
 **Prerequisites:** Docker and Docker Compose installed. That's it.
 
+### Quick start
+
 ```bash
 docker-compose up --build
 ```
@@ -184,10 +174,16 @@ Then open **http://localhost:3000** in your browser.
 Each client container seeds its own demo files on startup — daily CSV sales reports and a
 100 MB binary archive — so there is nothing to prepare beforehand.
 
-To stop and clean up:
+### Other useful commands
 
+**Restart everything (wipe and rebuild):**
 ```bash
-docker-compose down
+docker-compose down && docker-compose up -d --build
+```
+
+**View logs:**
+```bash
+docker-compose logs -f
 ```
 
 Every time the server starts, the downloads folder is wiped automatically so each run is a
