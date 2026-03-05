@@ -9,10 +9,6 @@
  *   { type: "request_file", transferId, fileId, resumeOffset }
  *       Pull mode — ask the client to stream a specific file by its ID.
  *
- *   { type: "start_push", transferId, fileId, resumeOffset }
- *       Push mode — acknowledge a client's push_file request and
- *       tell it to begin (or resume) streaming.
- *
  *   { type: "ack", transferId, bytesReceived }
  *       Acknowledge each received chunk.
  *
@@ -26,9 +22,6 @@
  *
  *   { type: "file_list_update", clientId, files: [...] }
  *       Update the server whenever new files are detected.
- *
- *   { type: "push_file", clientId, fileId, relPath, filename, size }
- *       Push mode — client detected a new file and wants to auto-stream it.
  *
  *   { type: "chunk", transferId, offset, data (base64), size }
  *       One chunk of the file.
@@ -70,12 +63,20 @@ const PORT = parseInt(process.env.PORT ?? '3000', 10);
 
 const app = express();
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '../public')));
+app.use(express.static(path.join(__dirname, '../public'), {
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+}));
 
 // Always serve the dashboard fresh — prevents the browser from showing a
 // stale cached page after a server restart or code change.
 app.get('/', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
@@ -145,10 +146,6 @@ wss.on('connection', (ws) => {
         }
         break;
 
-      case 'push_file':
-        await _handlePushFile(ws, msg);
-        break;
-
       case 'chunk':
         await _handleChunk(ws, msg);
         break;
@@ -178,37 +175,6 @@ wss.on('connection', (ws) => {
 });
 
 // ─── WebSocket message handlers ───────────────────────────────────────────────
-
-/**
- * Handles a client-initiated push: creates the transfer and tells the client
- * to start (or resume) streaming.
- *
- * @param {WebSocket} ws
- * @param {{ clientId: string, fileId: string, relPath: string, filename: string, size: number }} msg
- */
-async function _handlePushFile(ws, msg) {
-  const { clientId: pushClientId, fileId, relPath, filename } = msg;
-  const destPath = path.join(DOWNLOAD_DIR, pushClientId, relPath);
-
-  // Resume if we have a paused transfer for this file, otherwise start fresh
-  let transfer = findPausedTransfer(pushClientId, fileId);
-  if (transfer) {
-    resumeTransfer(transfer.transferId);
-    console.log(`[push] Resuming transfer ${transfer.transferId} for ${pushClientId}/${relPath}`);
-  } else {
-    transfer = createTransfer(pushClientId, fileId, relPath, filename, destPath, msg.size ?? 0);
-    console.log(`[push] New transfer ${transfer.transferId} — ${pushClientId}/${relPath}`);
-  }
-
-  _send(ws, {
-    type: 'start_push',
-    transferId: transfer.transferId,
-    fileId,
-    resumeOffset: transfer.bytesReceived,
-  });
-
-  _broadcastToDashboards({ type: 'transfer_progress', transfer: _transferSummary(transfer.transferId) });
-}
 
 /**
  * Processes an incoming file chunk and sends an ack.
